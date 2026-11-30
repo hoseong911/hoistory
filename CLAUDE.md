@@ -218,7 +218,10 @@ LMS에서 미션 카드를 만들고 공개(잠금 해제)하면, 같은 Firesto
 - 쓰는 중인 글은 localStorage(`museum_draft_학번`), 사진은 IndexedDB에 임시로 둔다. 다른 기기에서 열면 서버에 낸 것을 채워 준다.
 - 어드민은 ANSWER 한 탭이다. 학생 카드를 펼치면 단계별 답과 사진이 보이고 통과와 미흡을 누른다(같은 것을 다시 누르면 미채점).
 - 박물관 휴실(2027-01-28까지 2층 불교회화실, 목칠공예실, 서화실 3실과 4실 / 3층 불교조각실, 금속공예실)은 미션에서 뺐다. 휴실이 끝나거나 전시가 바뀌면 `missions.js`의 `ROOMS`, `CLOSED_NOTE`를 고친다.
-- 갤러리 이름 "선사·고대관", "중·근세관", "분청사기·백자실"의 가운뎃점은 박물관의 고유명사라 그대로 둔다.
+- 전시실 이름은 가운뎃점을 빼고 띄어 쓴다(선사고대관, 중근세관, 분청사기 백자실). 2026-11-30에 사전수업 슬라이드와 맞췄다. 박물관 안내판에는 가운뎃점이 들어 있으니 수업에서 한 번 짚어 준다.
+- 유물은 정식 명칭으로 적는다(금동미륵보살반가사유상, 개성 경천사지 십층석탑, 황남대총 북분 금관).
+- 글꼴은 제목 Paperlogy, 본문 Pretendard다. Paperlogy woff2 두 벌은 `shared/fonts/`에 있고 앱 안에서 `@font-face`로 불러온다(CDN 없음). `hi-preset-paper`의 `--hi-font`가 Noto Serif KR이라 body 블록에서 Pretendard로 덮어쓴다 — 안 그러면 토스트가 명조로 뜬다.
+- 체험판(`museum-class` 레포의 `tools/make-demo.js`)은 한 파일이라 `shared/fonts` 경로를 못 읽는다. 빌드할 때 woff2를 data URI로 바꿔 넣는다.
 - **규칙(`museum_works`, `museum_photos`)은 `firebase deploy --only firestore:rules --project ho0911seong-56638`로 배포해야 학생 제출이 들어간다.**
 
 ## 뇌구조도 머리 그림과 글자 자리 (j_brain, 2026-09-21)

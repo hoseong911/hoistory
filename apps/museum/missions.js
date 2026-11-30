@@ -5,19 +5,19 @@
 // showIf: { field, equals } 이면 다른 답에 따라 보인다.
 
 export const ROOMS = [
-  '1층 선사·고대관',
-  '1층 중·근세관',
-  '1층 역사의 길 (경천사 십층석탑)',
+  '1층 선사고대관',
+  '1층 중근세관',
+  '1층 역사의 길 (개성 경천사지 십층석탑)',
   '2층 서화실 1실과 2실',
   '2층 사유의 방',
   '2층 기증관',
   '3층 청자실',
-  '3층 분청사기·백자실',
+  '3층 분청사기 백자실',
   '3층 세계문화관'
 ];
 
 export const CLOSED_NOTE =
-  '2027년 1월 28일까지 휴실: 2층 불교회화실, 목칠공예실, 서화실 3실과 4실 / 3층 불교조각실, 금속공예실';
+  '2027년 1월 28일까지 휴실입니다. 2층 불교회화실, 목칠공예실, 서화실 3실과 4실, 3층 불교조각실, 금속공예실';
 
 export const ROLES = ['길잡이', '기록', '사진', '시간지킴이'];
 
@@ -127,9 +127,9 @@ export const PHASES = [
         badge: '필수',
         title: '두 사람의 생각',
         place: '2층 사유의 방',
-        intro: '나란히 놓인 두 반가사유상을 천천히 둘러보며 비교해요.',
+        intro: '나란히 놓인 두 금동미륵보살반가사유상을 천천히 둘러보며 비교해요.',
         fields: [
-          { id: 'm2_diff', type: 'textarea', label: '두 불상의 다른 점 2가지 (얼굴, 머리에 쓴 관, 옷 주름, 자세 등)', required: true },
+          { id: 'm2_diff', type: 'textarea', label: '두 점의 다른 점 2가지 (얼굴, 머리에 쓴 관, 옷 주름, 자세 등)', required: true },
           { id: 'm2_pick', type: 'textarea', label: '더 마음에 드는 쪽과 그 이유' },
           { id: 'm2_think', type: 'text', label: '반가사유상은 지금 무슨 생각을 하고 있을까?', placeholder: '자유롭게 상상해 보세요' }
         ]
@@ -138,7 +138,7 @@ export const PHASES = [
         id: 'm3',
         badge: '필수',
         title: '타임머신: 그때도 지금도',
-        place: '1층 선사·고대관 또는 중·근세관',
+        place: '1층 선사고대관 또는 중근세관',
         intro: '지금 우리가 쓰는 물건과 하는 일이 비슷한 유물을 찾아요.',
         fields: [
           { id: 'm3_artifact', type: 'text', label: '유물 이름', required: true },
@@ -152,7 +152,7 @@ export const PHASES = [
         modes: ['group'],
         title: '모둠 포즈 챌린지',
         place: '어느 전시실이든',
-        intro: '유물 하나의 자세나 표정을 모둠원이 함께 따라 하고 사진을 찍어요. 다른 관람객을 가리지 않게 짧게! 얼굴이 나오지 않게 찍어도 돼요. 사진은 각자 자기 활동지에 올려요. 한 명이 찍어서 모둠원에게 보내 준 사진을 올려도 돼요.',
+        intro: '유물 하나의 자세나 표정을 모둠원이 함께 따라 하고 사진을 찍어요. 다른 관람객을 가리지 않게 짧게 끝내요. 얼굴이 나오지 않게 찍어도 돼요. 사진은 각자 자기 활동지에 올려요. 한 명이 찍어서 모둠원에게 보내 준 사진을 올려도 돼요.',
         fields: [
           { id: 'team_artifact', type: 'text', label: '따라 한 유물', required: true },
           { id: 'team_photo', type: 'photo', label: '모둠 사진 (각자 올려요)' }
@@ -176,7 +176,7 @@ export const PHASES = [
         badge: '선택',
         title: '탑 올려다보기',
         place: '1층 역사의 길',
-        intro: '경천사 십층석탑의 층마다 새겨진 장면을 아래에서 위로 살펴봐요.',
+        intro: '개성 경천사지 십층석탑의 층마다 새겨진 장면을 아래에서 위로 살펴봐요.',
         fields: [
           { id: 's1_photo', type: 'photo', label: '가장 마음에 드는 장면 사진' },
           { id: 's1_scene', type: 'textarea', label: '그 장면은 무엇처럼 보이나요?' }
