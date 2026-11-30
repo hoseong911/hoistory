@@ -32,7 +32,6 @@ body{
 .std-mid{flex:1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .ph{padding:3px 8px;border-radius:6px;font-size:11.5px;font-weight:800;background:var(--hi-bg-mid);color:var(--hi-text-muted)}
 .ph.on{background:var(--bp-pass-l);color:#15803d}
-.mode-t{font-size:12px;color:var(--hi-text-muted)}
 .time-t{font-size:11px;color:var(--hi-text-muted)}
 .status-badge{flex-shrink:0;padding:4px 10px;border-radius:7px;font-size:12px;font-weight:800}
 .sb-pending{background:var(--hi-bg-mid);color:var(--hi-text-muted)}
@@ -114,7 +113,7 @@ import{getFirestore,doc,getDoc,updateDoc,deleteField,collection,onSnapshot}
 import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import{getDatabase,ref,get}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig } from "../../shared/firebase-config.js";
-import { PHASES, MODES } from "./missions.js";
+import { PHASES } from "./missions.js";
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -228,13 +227,11 @@ function renderResults(){
     const badge = w.status === 'pass' ? '<span class="status-badge sb-pass">통과</span>'
                 : w.status === 'fail' ? '<span class="status-badge sb-fail">미흡</span>'
                 : '<span class="status-badge sb-pending">미채점</span>';
-    const mode = w.mode === 'group' ? `${MODES.group.label} ${esc(w.group || '')} (${esc(w.role || '')})` : MODES.solo.label;
     return `<div class="std-card${openSet.has(w.studentId) ? ' open' : ''}" data-sid="${esc(w.studentId)}">
       <div class="std-card-head">
         <div class="std-who"><span class="std-sid">${esc(w.studentId)}</span><span class="std-name">${esc(w.name)}</span></div>
         <div class="std-mid">
           ${PHASES.map(p => `<span class="ph${ph[p.id] ? ' on' : ''}">${esc(p.label)}</span>`).join('')}
-          <span class="mode-t">${mode}</span>
           <span class="time-t">${timeText(lastOf(w))}</span>
         </div>
         ${badge}
@@ -269,10 +266,8 @@ function drawCard(card){
   PHASES.forEach(p => {
     const rows = [];
     p.sections.forEach(s => {
-      if (s.modes && !s.modes.includes(w.mode)) return;
       s.fields.forEach(f => {
         if (f.type === 'timer') return;
-        if (f.modes && !f.modes.includes(w.mode)) return;
         if (f.type === 'photo'){
           if (photos[f.id]) rows.push(`<div class="qa"><div class="q">${esc(s.title)}: ${esc(f.label)}</div><div class="a"><img data-photo="${esc(sid + '_' + f.id)}" alt=""></div></div>`);
           return;
@@ -284,7 +279,6 @@ function drawCard(card){
     const when = (w.phases || {})[p.id];
     html += `<div class="ph-block"><div class="ph-title">${esc(p.label)} ${when ? timeText(when) : '(아직 내지 않음)'}</div>${rows.join('')}</div>`;
   });
-  if (w.mode === 'group' && w.members) html = `<div class="qa"><div class="q">모둠원</div><div class="a">${esc(w.members)}</div></div>` + html;
   html += `<div class="score-btns">
     <button class="ssb ssb-pass${w.status === 'pass' ? ' active' : ''}" data-mark="pass">통과</button>
     <button class="ssb ssb-fail${w.status === 'fail' ? ' active' : ''}" data-mark="fail">미흡</button>

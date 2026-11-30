@@ -1,7 +1,7 @@
 // 국립중앙박물관 관람 활동지의 문항. 학생 화면(index.html)과 어드민(admin.html)이 같이 읽는다.
 // 문항 id는 museum_works 문서의 answers 열쇠다. 이미 낸 답이 있으면 id를 바꾸지 않는다.
 // type: text, textarea, radio, checkbox, select, photo, rating, timer
-// modes: ['group'] 또는 ['solo'] 이면 그 관람 방법에서만 보인다(섹션, 문항 둘 다).
+// 모둠 관람은 없앴다(2026-11-30). 모든 학생이 자기 활동지를 따로 낸다.
 // showIf: { field, equals } 이면 다른 답에 따라 보인다.
 
 export const ROOMS = [
@@ -18,13 +18,6 @@ export const ROOMS = [
 
 export const CLOSED_NOTE =
   '2027년 1월 28일까지 휴실입니다. 2층 불교회화실, 목칠공예실, 서화실 3실과 4실, 3층 불교조각실, 금속공예실';
-
-export const ROLES = ['길잡이', '기록', '사진', '시간지킴이'];
-
-export const MODES = {
-  group: { label: '모둠 관람', desc: '4~5명이 역할을 나눠 함께 풀어요. 제출은 각자 해요' },
-  solo: { label: '개인 관람', desc: '나만의 동선으로 미션을 풀어요' }
-};
 
 export const PHASES = [
   {
@@ -58,20 +51,8 @@ export const PHASES = [
         ]
       },
       {
-        id: 'pre-team',
-        badge: '모둠',
-        modes: ['group'],
-        title: '모둠 관람 계획',
-        intro: '모둠마다 출발 층을 다르게 정하면 붐비는 곳을 피할 수 있어요.',
-        fields: [
-          { id: 'pre_startFloor', type: 'radio', label: '우리 모둠 출발 층', required: true, options: ['1층', '2층', '3층'] },
-          { id: 'pre_teamMust', type: 'textarea', label: '모둠이 함께 꼭 볼 유물 2~3개', required: true }
-        ]
-      },
-      {
         id: 'pre-route',
-        badge: '개인',
-        modes: ['solo'],
+        badge: '필수',
         title: '나만의 동선 짜기',
         intro: '‘나의 유물’이 있는 전시실부터 시작하면 좋아요.',
         fields: [
@@ -147,21 +128,8 @@ export const PHASES = [
         ]
       },
       {
-        id: 'team',
-        badge: '모둠',
-        modes: ['group'],
-        title: '모둠 포즈 챌린지',
-        place: '어느 전시실이든',
-        intro: '유물 하나의 자세나 표정을 모둠원이 함께 따라 하고 사진을 찍어요. 다른 관람객을 가리지 않게 짧게 끝내요. 얼굴이 나오지 않게 찍어도 돼요. 사진은 각자 자기 활동지에 올려요. 한 명이 찍어서 모둠원에게 보내 준 사진을 올려도 돼요.',
-        fields: [
-          { id: 'team_artifact', type: 'text', label: '따라 한 유물', required: true },
-          { id: 'team_photo', type: 'photo', label: '모둠 사진 (각자 올려요)' }
-        ]
-      },
-      {
         id: 'solo',
-        badge: '개인',
-        modes: ['solo'],
+        badge: '필수',
         title: '3분 멈춤 관찰',
         place: '어느 전시실이든',
         intro: '한 유물 앞에서 3분 동안 머물러요. 처음에는 안 보이던 것이 보이기 시작해요.',
@@ -259,8 +227,7 @@ export const PHASES = [
         title: '돌아보기',
         fields: [
           { id: 'post_rating', type: 'rating', label: '오늘 관람 만족도' },
-          { id: 'post_team', type: 'textarea', label: '모둠 활동에서 잘된 점과 아쉬운 점', modes: ['group'] },
-          {
+                  {
             id: 'post_next',
             type: 'checkbox',
             label: '다음에 또 간다면 가 보고 싶은 곳',
