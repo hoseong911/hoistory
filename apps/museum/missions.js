@@ -183,19 +183,6 @@ export const PHASES = [
         ]
       },
       {
-        id: 's2',
-        badge: '선택',
-        title: '청자 vs 백자',
-        place: '3층 청자실, 분청사기·백자실',
-        intro: '고려청자 하나, 조선의 분청사기나 백자 하나를 골라 비교해요.',
-        fields: [
-          { id: 's2_celadon', type: 'text', label: '고른 청자' },
-          { id: 's2_white', type: 'text', label: '고른 분청사기 또는 백자' },
-          { id: 's2_compare', type: 'textarea', label: '색, 무늬, 모양은 어떻게 다른가요?' },
-          { id: 's2_photo', type: 'photo', label: '사진' }
-        ]
-      },
-      {
         id: 's3',
         badge: '선택',
         title: '그림 속으로',
@@ -204,17 +191,6 @@ export const PHASES = [
         fields: [
           { id: 's3_title', type: 'text', label: '그림 제목' },
           { id: 's3_sound', type: 'textarea', label: '그림 속에서 들릴 것 같은 소리 3가지' }
-        ]
-      },
-      {
-        id: 's4',
-        badge: '선택',
-        title: '세계 속의 닮은꼴',
-        place: '3층 세계문화관',
-        intro: '오늘 본 한국 유물과 닮은 다른 나라 유물을 찾아요.',
-        fields: [
-          { id: 's4_artifact', type: 'text', label: '다른 나라 유물' },
-          { id: 's4_similar', type: 'textarea', label: '닮은 한국 유물과 비슷한 점' }
         ]
       },
       {
