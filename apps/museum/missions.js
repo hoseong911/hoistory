@@ -22,7 +22,7 @@ export const CLOSED_NOTE =
 export const ROLES = ['길잡이', '기록', '사진', '시간지킴이'];
 
 export const MODES = {
-  group: { label: '모둠 관람', desc: '4~5명이 역할을 나눠 함께 미션을 풀어요' },
+  group: { label: '모둠 관람', desc: '4~5명이 역할을 나눠 함께 풀어요. 제출은 각자 해요' },
   solo: { label: '개인 관람', desc: '나만의 동선으로 미션을 풀어요' }
 };
 
@@ -152,10 +152,10 @@ export const PHASES = [
         modes: ['group'],
         title: '모둠 포즈 챌린지',
         place: '어느 전시실이든',
-        intro: '유물 하나의 자세나 표정을 모둠원이 함께 따라 하고 사진을 찍어요. 다른 관람객을 가리지 않게 짧게! 얼굴이 나오지 않게 찍어도 돼요.',
+        intro: '유물 하나의 자세나 표정을 모둠원이 함께 따라 하고 사진을 찍어요. 다른 관람객을 가리지 않게 짧게! 얼굴이 나오지 않게 찍어도 돼요. 사진은 각자 자기 활동지에 올려요. 한 명이 찍어서 모둠원에게 보내 준 사진을 올려도 돼요.',
         fields: [
           { id: 'team_artifact', type: 'text', label: '따라 한 유물', required: true },
-          { id: 'team_photo', type: 'photo', label: '모둠 사진', required: true }
+          { id: 'team_photo', type: 'photo', label: '모둠 사진 (각자 올려요)' }
         ]
       },
       {
