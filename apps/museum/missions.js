@@ -1,30 +1,23 @@
 // 국립중앙박물관 관람 활동지의 문항. 학생 화면(index.html)과 어드민(admin.html)이 같이 읽는다.
 // 문항 id는 museum_works 문서의 answers 열쇠다. 이미 낸 답이 있으면 id를 바꾸지 않는다.
 // type: text, textarea, radio, checkbox, select, photo, rating, timer
-// modes: ['group'] 또는 ['solo'] 이면 그 관람 방법에서만 보인다(섹션, 문항 둘 다).
+// 모둠 관람은 없앴다(2026-11-30). 모든 학생이 자기 활동지를 따로 낸다.
 // showIf: { field, equals } 이면 다른 답에 따라 보인다.
 
 export const ROOMS = [
-  '1층 선사·고대관',
-  '1층 중·근세관',
-  '1층 역사의 길 (경천사 십층석탑)',
+  '1층 선사고대관',
+  '1층 중근세관',
+  '1층 역사의 길 (개성 경천사지 십층석탑)',
   '2층 서화실 1실과 2실',
   '2층 사유의 방',
   '2층 기증관',
   '3층 청자실',
-  '3층 분청사기·백자실',
+  '3층 분청사기 백자실',
   '3층 세계문화관'
 ];
 
 export const CLOSED_NOTE =
-  '2027년 1월 28일까지 휴실: 2층 불교회화실, 목칠공예실, 서화실 3실과 4실 / 3층 불교조각실, 금속공예실';
-
-export const ROLES = ['길잡이', '기록', '사진', '시간지킴이'];
-
-export const MODES = {
-  group: { label: '모둠 관람', desc: '4~5명이 역할을 나눠 함께 미션을 풀어요' },
-  solo: { label: '개인 관람', desc: '나만의 동선으로 미션을 풀어요' }
-};
+  '2027년 1월 28일까지 휴실입니다. 2층 불교회화실, 목칠공예실, 서화실 3실과 4실, 3층 불교조각실, 금속공예실';
 
 export const PHASES = [
   {
@@ -58,20 +51,8 @@ export const PHASES = [
         ]
       },
       {
-        id: 'pre-team',
-        badge: '모둠',
-        modes: ['group'],
-        title: '모둠 관람 계획',
-        intro: '모둠마다 출발 층을 다르게 정하면 붐비는 곳을 피할 수 있어요.',
-        fields: [
-          { id: 'pre_startFloor', type: 'radio', label: '우리 모둠 출발 층', required: true, options: ['1층', '2층', '3층'] },
-          { id: 'pre_teamMust', type: 'textarea', label: '모둠이 함께 꼭 볼 유물 2~3개', required: true }
-        ]
-      },
-      {
         id: 'pre-route',
-        badge: '개인',
-        modes: ['solo'],
+        badge: '필수',
         title: '나만의 동선 짜기',
         intro: '‘나의 유물’이 있는 전시실부터 시작하면 좋아요.',
         fields: [
@@ -127,9 +108,9 @@ export const PHASES = [
         badge: '필수',
         title: '두 사람의 생각',
         place: '2층 사유의 방',
-        intro: '나란히 놓인 두 반가사유상을 천천히 둘러보며 비교해요.',
+        intro: '나란히 놓인 두 금동미륵보살반가사유상을 천천히 둘러보며 비교해요.',
         fields: [
-          { id: 'm2_diff', type: 'textarea', label: '두 불상의 다른 점 2가지 (얼굴, 머리에 쓴 관, 옷 주름, 자세 등)', required: true },
+          { id: 'm2_diff', type: 'textarea', label: '두 점의 다른 점 2가지 (얼굴, 머리에 쓴 관, 옷 주름, 자세 등)', required: true },
           { id: 'm2_pick', type: 'textarea', label: '더 마음에 드는 쪽과 그 이유' },
           { id: 'm2_think', type: 'text', label: '반가사유상은 지금 무슨 생각을 하고 있을까?', placeholder: '자유롭게 상상해 보세요' }
         ]
@@ -138,7 +119,7 @@ export const PHASES = [
         id: 'm3',
         badge: '필수',
         title: '타임머신: 그때도 지금도',
-        place: '1층 선사·고대관 또는 중·근세관',
+        place: '1층 선사고대관 또는 중근세관',
         intro: '지금 우리가 쓰는 물건과 하는 일이 비슷한 유물을 찾아요.',
         fields: [
           { id: 'm3_artifact', type: 'text', label: '유물 이름', required: true },
@@ -147,21 +128,8 @@ export const PHASES = [
         ]
       },
       {
-        id: 'team',
-        badge: '모둠',
-        modes: ['group'],
-        title: '모둠 포즈 챌린지',
-        place: '어느 전시실이든',
-        intro: '유물 하나의 자세나 표정을 모둠원이 함께 따라 하고 사진을 찍어요. 다른 관람객을 가리지 않게 짧게! 얼굴이 나오지 않게 찍어도 돼요.',
-        fields: [
-          { id: 'team_artifact', type: 'text', label: '따라 한 유물', required: true },
-          { id: 'team_photo', type: 'photo', label: '모둠 사진', required: true }
-        ]
-      },
-      {
         id: 'solo',
-        badge: '개인',
-        modes: ['solo'],
+        badge: '필수',
         title: '3분 멈춤 관찰',
         place: '어느 전시실이든',
         intro: '한 유물 앞에서 3분 동안 머물러요. 처음에는 안 보이던 것이 보이기 시작해요.',
@@ -176,23 +144,10 @@ export const PHASES = [
         badge: '선택',
         title: '탑 올려다보기',
         place: '1층 역사의 길',
-        intro: '경천사 십층석탑의 층마다 새겨진 장면을 아래에서 위로 살펴봐요.',
+        intro: '개성 경천사지 십층석탑의 층마다 새겨진 장면을 아래에서 위로 살펴봐요.',
         fields: [
           { id: 's1_photo', type: 'photo', label: '가장 마음에 드는 장면 사진' },
           { id: 's1_scene', type: 'textarea', label: '그 장면은 무엇처럼 보이나요?' }
-        ]
-      },
-      {
-        id: 's2',
-        badge: '선택',
-        title: '청자 vs 백자',
-        place: '3층 청자실, 분청사기·백자실',
-        intro: '고려청자 하나, 조선의 분청사기나 백자 하나를 골라 비교해요.',
-        fields: [
-          { id: 's2_celadon', type: 'text', label: '고른 청자' },
-          { id: 's2_white', type: 'text', label: '고른 분청사기 또는 백자' },
-          { id: 's2_compare', type: 'textarea', label: '색, 무늬, 모양은 어떻게 다른가요?' },
-          { id: 's2_photo', type: 'photo', label: '사진' }
         ]
       },
       {
@@ -204,17 +159,6 @@ export const PHASES = [
         fields: [
           { id: 's3_title', type: 'text', label: '그림 제목' },
           { id: 's3_sound', type: 'textarea', label: '그림 속에서 들릴 것 같은 소리 3가지' }
-        ]
-      },
-      {
-        id: 's4',
-        badge: '선택',
-        title: '세계 속의 닮은꼴',
-        place: '3층 세계문화관',
-        intro: '오늘 본 한국 유물과 닮은 다른 나라 유물을 찾아요.',
-        fields: [
-          { id: 's4_artifact', type: 'text', label: '다른 나라 유물' },
-          { id: 's4_similar', type: 'textarea', label: '닮은 한국 유물과 비슷한 점' }
         ]
       },
       {
@@ -283,8 +227,7 @@ export const PHASES = [
         title: '돌아보기',
         fields: [
           { id: 'post_rating', type: 'rating', label: '오늘 관람 만족도' },
-          { id: 'post_team', type: 'textarea', label: '모둠 활동에서 잘된 점과 아쉬운 점', modes: ['group'] },
-          {
+                  {
             id: 'post_next',
             type: 'checkbox',
             label: '다음에 또 간다면 가 보고 싶은 곳',
