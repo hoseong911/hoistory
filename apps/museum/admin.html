@@ -37,6 +37,10 @@ body{
 .sb-pending{background:var(--hi-bg-mid);color:var(--hi-text-muted)}
 .sb-pass{background:var(--bp-pass-l);color:#15803d}
 .sb-fail{background:var(--bp-fail-l);color:var(--bp-fail)}
+.std-card.notsub{opacity:.66}
+.std-card.notsub .std-card-head{cursor:default}
+.chk-badge{flex-shrink:0;display:inline-flex;align-items:center;gap:3px;padding:4px 9px;border-radius:7px;font-size:12px;font-weight:800;background:var(--bp-primary-soft);color:var(--bp-primary-deep)}
+.pflag{display:block;margin-top:5px;font-size:12px;font-weight:800;color:var(--bp-primary-deep)}
 .card-body-open{display:none;padding:12px 16px 10px;border-top:1px solid var(--hi-border)}
 .std-card.open .card-body-open{display:block}
 .ph-block{margin-bottom:14px}
@@ -92,6 +96,7 @@ body{
           <div class="stat-chip stat-combo" title="전체 / 제출 / 통과 / 미흡">
             <b class="c-o" id="s-total">0</b><span class="c-sep">/</span><b class="c-o" id="s-sub">0</b><span class="c-sep">/</span><b class="c-g" id="s-pass">0</b><span class="c-sep">/</span><b class="c-r" id="s-fail">0</b>
           </div>
+          <div class="stat-chip" id="chip-check" style="display:none">확인 필요 <b class="c-o" id="s-check">0</b></div>
         </div>
       </div>
       <div class="adm-action-row">
@@ -211,36 +216,60 @@ function timeText(ms){
   return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/* 학생 화면이 남긴 사진 표시 수 */
+const checkCount = w => Object.values(w.photoChecks || {}).filter(Boolean).length;
+const photoCount = w => Object.values(w.photos || {}).filter(Boolean).length;
+
 function renderResults(){
   const list = works.filter(inFilter).slice();
   list.sort((a,b) => answerSort === 'sid' ? String(a.studentId).localeCompare(String(b.studentId)) : lastOf(b) - lastOf(a));
-  const total = currentFilter === '전체' ? roster.length : roster.filter(s => (s.classNum + '반') === currentFilter).length;
-  $('s-total').textContent = total || list.length;
+
+  /* 안 낸 학생도 보여 준다 — 제출 여부를 보는 화면이니 빈자리가 보여야 한다 */
+  const sent = new Set(list.map(w => w.studentId));
+  const names = roster.filter(s => currentFilter === '전체' || (s.classNum + '반') === currentFilter);
+  const missing = names.filter(s => !sent.has(s.studentId))
+    .sort((a,b) => String(a.studentId).localeCompare(String(b.studentId)));
+
+  $('s-total').textContent = names.length || list.length;
   $('s-sub').textContent = list.length;
   $('s-pass').textContent = list.filter(w => w.status === 'pass').length;
   $('s-fail').textContent = list.filter(w => w.status === 'fail').length;
+  const flagged = list.filter(w => checkCount(w) > 0).length;
+  $('s-check').textContent = flagged;
+  $('chip-check').style.display = flagged ? '' : 'none';
 
-  if (!list.length){ $('result-list').innerHTML = '<div class="no-data">아직 낸 학생이 없습니다</div>'; return; }
+  if (!list.length && !missing.length){ $('result-list').innerHTML = '<div class="no-data">명단과 제출이 모두 비어 있습니다</div>'; return; }
 
-  $('result-list').innerHTML = list.map(w => {
-    const ph = w.phases || {};
+  const sentCards = list.map(w => {
     const badge = w.status === 'pass' ? '<span class="status-badge sb-pass">통과</span>'
                 : w.status === 'fail' ? '<span class="status-badge sb-fail">미흡</span>'
                 : '<span class="status-badge sb-pending">미채점</span>';
+    const nc = checkCount(w), np = photoCount(w);
     return `<div class="std-card${openSet.has(w.studentId) ? ' open' : ''}" data-sid="${esc(w.studentId)}">
       <div class="std-card-head">
         <div class="std-who"><span class="std-sid">${esc(w.studentId)}</span><span class="std-name">${esc(w.name)}</span></div>
         <div class="std-mid">
-          ${PHASES.map(p => `<span class="ph${ph[p.id] ? ' on' : ''}">${esc(p.label)}</span>`).join('')}
+          <span class="ph on">제출</span>
+          ${np ? `<span class="ph">사진 ${np}장</span>` : ''}
           <span class="time-t">${timeText(lastOf(w))}</span>
         </div>
+        ${nc ? `<span class="chk-badge">확인 필요 ${nc}</span>` : ''}
         ${badge}
       </div>
       <div class="card-body-open"></div>
     </div>`;
   }).join('');
 
-  $('result-list').querySelectorAll('.std-card').forEach(card => {
+  const missCards = missing.map(st => `<div class="std-card notsub">
+      <div class="std-card-head">
+        <div class="std-who"><span class="std-sid">${esc(st.studentId)}</span><span class="std-name">${esc(st.name)}</span></div>
+        <div class="std-mid"><span class="ph">미제출</span></div>
+      </div>
+    </div>`).join('');
+
+  $('result-list').innerHTML = sentCards + missCards;
+
+  $('result-list').querySelectorAll('.std-card:not(.notsub)').forEach(card => {
     card.querySelector('.std-card-head').addEventListener('click', () => {
       const sid = card.dataset.sid;
       if (card.classList.toggle('open')){ openSet.add(sid); drawCard(card); } else openSet.delete(sid);
@@ -269,7 +298,12 @@ function drawCard(card){
       s.fields.forEach(f => {
         if (f.type === 'timer') return;
         if (f.type === 'photo'){
-          if (photos[f.id]) rows.push(`<div class="qa"><div class="q">${esc(s.title)}: ${esc(f.label)}</div><div class="a"><img data-photo="${esc(sid + '_' + f.id)}" alt=""></div></div>`);
+          if (photos[f.id]){
+            const flag = (w.photoChecks || {})[f.id];
+            const note = flag === 'suspect' ? '학생이 경고를 보고도 올린 사진입니다'
+                       : flag === 'unchecked' ? '사진 검사를 하지 못했습니다 (인터넷 등)' : '';
+            rows.push(`<div class="qa"><div class="q">${esc(s.title)}: ${esc(f.label)}</div><div class="a"><img data-photo="${esc(sid + '_' + f.id)}" alt="">${note ? `<span class="pflag">${esc(note)}</span>` : ''}</div></div>`);
+          }
           return;
         }
         if (a[f.id] == null || a[f.id] === '' || (Array.isArray(a[f.id]) && !a[f.id].length)) return;

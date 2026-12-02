@@ -89,6 +89,10 @@ textarea.inp{resize:vertical;min-height:92px;line-height:1.6}
 .photo{display:flex;flex-direction:column;gap:10px}
 .thumb{width:100%;max-height:360px;object-fit:contain;background:var(--hi-bg-mid);border-radius:10px}
 .photo-acts{display:flex;gap:8px}
+.ph-warn{background:var(--mu-red-soft);border:1.5px solid var(--mu-red);border-radius:10px;padding:14px}
+.ph-warn p{margin:0 0 10px;font-size:14px;line-height:1.6;color:var(--hi-text)}
+.ph-warn .b{background:var(--hi-bg-elevated)}
+.ph-flag{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--mu-red);margin:0}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 .stars{display:flex;align-items:center;gap:2px}
@@ -185,7 +189,9 @@ function loadDraft(){
 }
 
 /* ── 사진: 기기에서 줄여 IndexedDB에 잠깐 둔다(localStorage는 용량이 작다) ── */
-const PHOTO_MAX = 1280, PHOTO_Q = 0.72, PHOTO_BYTES = 600000;
+const PHOTO_MAX = 1024, PHOTO_Q = 0.62, PHOTO_BYTES = 400000;   // 유물 확인에는 이 정도면 넉넉하다
+const CHECK_MAX = 512;                                           // 사진 검사로 보내는 사본(작을수록 싸고 빠르다)
+const CLAUDE_PROXY_URL = 'https://asia-northeast3-ho0911seong-56638.cloudfunctions.net/claudeProxy';
 async function compressImage(file){
   let bmp;
   try{ bmp = await createImageBitmap(file, { imageOrientation:'from-image' }); }
@@ -203,6 +209,61 @@ async function compressImage(file){
   while (url.length > PHOTO_BYTES && q > 0.35){ q -= 0.1; url = cv.toDataURL('image/jpeg', q); }
   return url;
 }
+/* 줄인 사진을 더 작은 캔버스에 다시 그린다(검사용) */
+async function redraw(url, max){
+  const img = new Image(); img.src = url; await img.decode();
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(img.width * k));
+  cv.height = Math.max(1, Math.round(img.height * k));
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv;
+}
+
+/* 1차 검사(공짜): 천장, 주머니, 손가락처럼 너무 어둡거나 한 색만 찍힌 사진을 막는다.
+   기준은 느슨하게 뒀다 — 멀쩡한 사진을 잘못 막는 것이 더 나쁘다. */
+async function blankReason(url){
+  try{
+    const cv = await redraw(url, 64);
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    const n = cv.width * cv.height;
+    let sum = 0, sq = 0;
+    for (let i = 0; i < d.length; i += 4){
+      const y = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      sum += y; sq += y * y;
+    }
+    const mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
+    if (mean < 24) return '사진이 너무 어두워요';
+    if (mean > 244) return '사진이 너무 환해서 아무것도 안 보여요';
+    if (sd < 10) return '한 가지 색만 찍혔어요';
+  }catch(e){}
+  return null;
+}
+
+/* 2차 검사: 박물관 사진인지 Claude에게 물어본다.
+   돌려주는 값 — { ok:true } 통과 / { ok:false, why } 아니라고 함 / null 못 물어봄(인터넷 등) */
+async function askPhotoOk(url){
+  let b64;
+  try{ b64 = (await redraw(url, CHECK_MAX)).toDataURL('image/jpeg', 0.6).split(',')[1]; }catch(e){ return null; }
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+  try{
+    const r = await fetch(CLAUDE_PROXY_URL, {
+      method:'POST', headers:{ 'Content-Type':'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ model:'claude-haiku-4-5-20251001', max_tokens:64, messages:[{ role:'user', content:[
+        { type:'image', source:{ type:'base64', media_type:'image/jpeg', data:b64 } },
+        { type:'text', text:'중학생이 국립중앙박물관 관람 활동지에 올린 사진이다. 박물관에서 찍은 사진이면 모두 ok다 — 유물, 전시물, 전시실 안 풍경, 박물관 건물과 야외, 안내판, 유물과 사람이 함께 찍힌 사진까지 다 ok. no는 분명히 엉뚱할 때만 쓴다 — 사람 얼굴이나 몸만 크게 찍힌 사진(셀카, 친구 사진), 음식, 바닥이나 천장만 찍힌 사진, 컴퓨터나 휴대폰 화면이나 책을 찍은 사진, 박물관과 상관없는 장소나 물건. 애매하면 ok로 답하라. {"v":"ok"} 또는 {"v":"no","why":"열두 글자 이내 한국어"} 로만 답하라.' }
+      ] }] })
+    });
+    const data = await r.json();
+    const txt = (data.content || []).map(c => c.text || '').join('');
+    const m = txt.match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    const j = JSON.parse(m[0]);
+    return j.v === 'ok' ? { ok:true } : { ok:false, why: String(j.why || '').slice(0, 20) || '유물 사진이 아닌 것 같아요' };
+  }catch(e){ return null; }
+  finally{ clearTimeout(timer); }
+}
+
 const memPhotos = new Map();
 let idbP = null;
 function idb(){
@@ -425,31 +486,60 @@ function renderInput(f, id){
   return null;
 }
 
+let held = null;      // 검사에서 걸려 아직 안 받은 사진 { fid, url, why } — 새로고침하면 사라진다
+
 function renderPhoto(f, id){
   const input = h('input', { id, type:'file', accept:'image/*', class:'vh', onchange: e => onPhoto(f, e) });
   const wrap = h('div', { class:'photo' }, input);
+  if (held && held.fid === f.id){
+    const img = h('img', { class:'thumb', alt:'' });
+    img.src = held.url;
+    wrap.append(img, h('div', { class:'ph-warn' },
+      h('p', { text: (held.why ? held.why + '. ' : '') + '유물 사진이 아닌 것 같아요. 유물이나 전시실이 보이게 다시 찍어 주세요.' }),
+      h('div', { class:'photo-acts' },
+        h('label', { for:id, class:'b b-ghost', text:'다시 찍기' }),
+        h('button', { type:'button', class:'b b-ghost', text:'그대로 올리기',
+          onclick: () => keepPhoto(f.id, held.url, 'suspect') }))));
+    return wrap;
+  }
   if (state.photos[f.id]){
     const img = h('img', { class:'thumb', alt: f.label });
     photoGet(f.id).then(u => { if (u) img.src = u; });
-    wrap.append(img, h('div', { class:'photo-acts' },
-      h('label', { for:id, class:'b b-ghost', text:'다시 찍기' }),
-      h('button', { type:'button', class:'b b-ghost', text:'지우기', onclick: () => { delete state.photos[f.id]; saveDraft(true); rerender(); } })));
+    wrap.append(img,
+      state.photos[f.id].check === 'suspect' && h('p', { class:'ph-flag' }, ic('triangle-alert', 14), '선생님이 확인할 사진으로 표시됐어요'),
+      h('div', { class:'photo-acts' },
+        h('label', { for:id, class:'b b-ghost', text:'다시 찍기' }),
+        h('button', { type:'button', class:'b b-ghost', text:'지우기', onclick: () => { delete state.photos[f.id]; saveDraft(true); rerender(); } })));
   } else {
     wrap.append(h('label', { for:id, class:'b b-photo' }, ic('image', 18), '사진 찍기 또는 고르기'));
   }
   return wrap;
 }
+
+async function keepPhoto(fid, url, check){
+  await photoSet(fid, url);
+  state.photos[fid] = { at: Date.now(), up: false, check: check || null };   // up: 서버에 올렸는지
+  held = null; errors.delete(fid); saveDraft(true); rerender();
+}
+
 async function onPhoto(f, e){
   const file = e.target.files && e.target.files[0];
+  e.target.value = '';                 // 같은 사진을 다시 고를 수 있게 비운다
   if (!file) return;
+  held = null;
   showToast('사진을 줄이는 중입니다');
-  try{
-    const url = await compressImage(file);
-    await photoSet(f.id, url);
-    state.photos[f.id] = { at: Date.now(), up: false };   // up: 서버에 올렸는지
-    errors.delete(f.id); saveDraft(true); rerender();
-    showToast('사진을 올렸어요');
-  }catch(err){ showToast('사진을 불러오지 못했어요. 다른 사진으로 해 주세요', 'error'); }
+  let url;
+  try{ url = await compressImage(file); }
+  catch(err){ showToast('사진을 불러오지 못했어요. 다른 사진으로 해 주세요', 'error'); return; }
+
+  const blank = await blankReason(url);
+  if (blank){ showToast(blank + '. 유물이 잘 보이게 다시 찍어 주세요', 'error'); return; }
+
+  showToast('사진을 확인하는 중입니다');
+  const v = await askPhotoOk(url);
+  if (v && !v.ok){ held = { fid:f.id, url, why:v.why }; rerender(); return; }
+  await keepPhoto(f.id, url, v ? null : 'unchecked');   // 못 물어봤으면 선생님이 보게 표시만 남긴다
+  showToast('사진을 올렸어요');
 }
 
 function renderTimer(f){
@@ -506,15 +596,20 @@ async function onSubmit(phase){
       if (state.photos[fid].up) continue;
       const url = await photoGet(fid);
       if (!url) continue;
-      await setDoc(doc(db, PHOTOS, photoKey(fid)), { studentId: student.studentId, fieldId: fid, image: url, updatedAt: serverTimestamp() });
+      await setDoc(doc(db, PHOTOS, photoKey(fid)), { studentId: student.studentId, fieldId: fid, image: url,
+        check: (state.photos[fid] && state.photos[fid].check) || null, updatedAt: serverTimestamp() });
       state.photos[fid].up = true;
     }
-    const photos = {};
-    for (const s of visibleSections(phase)) for (const f of visibleFields(s)) if (f.type === 'photo') photos[f.id] = !!state.photos[f.id];
+    const photos = {}, photoChecks = {};
+    for (const s of visibleSections(phase)) for (const f of visibleFields(s)) if (f.type === 'photo'){
+      photos[f.id] = !!state.photos[f.id];
+      const c = state.photos[f.id] && state.photos[f.id].check;
+      if (c) photoChecks[f.id] = c;        // 어드민 목록이 사진을 받지 않고도 표시할 수 있게 여기에도 둔다
+    }
     const now = Date.now();
     const data = {
       studentId: student.studentId, name: student.name, classNum: student.classNum,
-      answers, photos, phases: { [phase.id]: now }, updatedAt: serverTimestamp()
+      answers, photos, photoChecks, phases: { [phase.id]: now }, updatedAt: serverTimestamp()
     };
     if (!firstSubmitted) data.submittedAt = serverTimestamp();   // 기한 판정은 처음 낸 시각으로 한다
     await setDoc(doc(db, WORKS, student.studentId), data, { merge: true });
@@ -540,7 +635,8 @@ async function init(){
       firstSubmitted = !!d.submittedAt;
       /* 다른 기기에서 냈으면 서버 것으로 채우고, 이 기기에서 고치던 글은 그 위에 둔다 */
       state.answers = { ...(d.answers || {}), ...state.answers };
-      for (const [fid, on] of Object.entries(d.photos || {})) if (on && !state.photos[fid]) state.photos[fid] = { at: 0, up: true };
+      for (const [fid, on] of Object.entries(d.photos || {}))
+        if (on && !state.photos[fid]) state.photos[fid] = { at: 0, up: true, check: (d.photoChecks || {})[fid] || null };
       for (const [p, t] of Object.entries(d.phases || {})) if (!state.submitted[p]) state.submitted[p] = t;
     }
   }catch(e){}
