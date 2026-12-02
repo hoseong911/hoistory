@@ -2,6 +2,7 @@
 // 문항 id는 museum_works 문서의 answers 열쇠다. 이미 낸 답이 있으면 id를 바꾸지 않는다.
 // type: text, textarea, radio, checkbox, select, photo, rating, timer
 // 모둠 관람은 없앴다(2026-11-30). 모든 학생이 자기 활동지를 따로 낸다.
+// 사전(교실)과 사후(교실) 단계는 없앴다(2026-12-02). 박물관 현장 미션만 남는다.
 // showIf: { field, equals } 이면 다른 답에 따라 보인다.
 
 export const ROOMS = [
@@ -21,86 +22,24 @@ export const CLOSED_NOTE =
 
 export const PHASES = [
   {
-    id: 'pre',
-    label: '사전',
-    when: '교실에서',
-    title: '관람 전: 나의 유물 고르기',
-    intro: '박물관에 가기 전에 꼭 보고 싶은 유물과 질문을 정해요.',
-    sections: [
-      {
-        id: 'pre-artifact',
-        badge: '필수',
-        title: '나의 유물 고르기',
-        place: '박물관 누리집 소장품 검색',
-        intro: '열려 있는 전시실에서 꼭 실물로 보고 싶은 유물 1점을 골라요.',
-        fields: [
-          { id: 'pre_artifact', type: 'text', label: '나의 유물 이름', required: true, placeholder: '예: 백자 달항아리' },
-          { id: 'pre_room', type: 'select', label: '전시실', required: true, options: ROOMS, help: CLOSED_NOTE },
-          { id: 'pre_reason', type: 'textarea', label: '이 유물을 고른 이유', required: true }
-        ]
-      },
-      {
-        id: 'pre-question',
-        badge: '필수',
-        title: '실물에게 던질 질문',
-        intro: '설명판만 읽어서는 답할 수 없고, 실물을 직접 봐야 답할 수 있는 질문을 만들어요.',
-        tip: '좋은 질문: “금관은 정말 머리에 썼을까? 크기를 보면 알 수 있을까?”\n아쉬운 질문: “언제 만들었나요?” (설명판만 읽으면 끝나요)',
-        fields: [
-          { id: 'pre_question', type: 'textarea', label: '나의 질문', required: true },
-          { id: 'pre_guess', type: 'textarea', label: '지금 내가 예상하는 답' }
-        ]
-      },
-      {
-        id: 'pre-route',
-        badge: '필수',
-        title: '나만의 동선 짜기',
-        intro: '‘나의 유물’이 있는 전시실부터 시작하면 좋아요.',
-        fields: [
-          { id: 'pre_route', type: 'checkbox', label: '가 보고 싶은 전시실', required: true, options: ROOMS }
-        ]
-      },
-      {
-        id: 'pre-manners',
-        badge: '필수',
-        title: '관람 약속',
-        fields: [
-          {
-            id: 'pre_manners',
-            type: 'checkbox',
-            label: '모두 확인하고 체크해 주세요',
-            required: true,
-            requireAll: true,
-            options: [
-              '사진은 플래시를 끄고 찍어요',
-              '삼각대와 셀카봉은 쓰지 않아요',
-              '전시실 안에서는 먹거나 마시지 않아요',
-              '뛰지 않고, 진열장에 기대거나 만지지 않아요',
-              '집합 시간과 장소를 지켜요'
-            ]
-          }
-        ]
-      }
-    ]
-  },
-
-  {
     id: 'onsite',
     label: '현장',
     when: '박물관에서',
     title: '관람 중: 미션 풀기',
-    intro: '필수 미션을 먼저 하고, 시간이 남으면 선택 미션에 도전해요. 사진은 플래시를 끄고 찍어요.',
+    intro: '필수 미션을 먼저 하고, 시간이 남으면 선택 미션에 도전해요. 사진은 플래시를 끄고 찍어요. 쓰는 내용은 자동으로 저장돼서 새로고침해도 보던 미션에서 이어집니다.',
     sections: [
       {
         id: 'm1',
         badge: '필수',
-        title: '나의 유물을 찾아라',
-        dynamicPlace: (a) => a.pre_room || '사전 단계에서 고른 전시실',
-        dynamicNote: (a) => (a.pre_artifact ? `나의 유물: ${a.pre_artifact}` : '사전 단계에서 ‘나의 유물’을 먼저 골라 주세요.'),
+        title: '나의 유물 고르기',
+        place: '어느 전시실이든',
+        intro: '전시실을 돌아보다 가장 눈에 들어온 유물 한 점을 골라요. 설명판을 읽기 전에 먼저 궁금한 것을 적어 봐요.',
         fields: [
-          { id: 'm1_found', type: 'radio', label: '찾았나요?', required: true, options: ['찾았다', '못 찾았다 (전시 교체 등)'] },
-          { id: 'm1_alt', type: 'text', label: '대신 고른 유물', required: true, showIf: { field: 'm1_found', equals: '못 찾았다 (전시 교체 등)' } },
+          { id: 'm1_artifact', type: 'text', label: '나의 유물 이름', required: true, placeholder: '예: 백자 달항아리' },
+          { id: 'm1_room', type: 'select', label: '전시실', required: true, options: ROOMS, help: CLOSED_NOTE },
+          { id: 'm1_question', type: 'textarea', label: '실물을 보고 생긴 질문', required: true, placeholder: '예: 위아래를 따로 만들어 붙인 자국이 보일까?' },
           { id: 'm1_photo', type: 'photo', label: '유물 사진' },
-          { id: 'm1_answer', type: 'textarea', label: '내 질문의 답, 또는 실물을 보고 새로 알게 된 것', required: true }
+          { id: 'm1_answer', type: 'textarea', label: '더 살펴보거나 설명판을 읽고 알게 된 것', required: true }
         ]
       },
       {
@@ -180,60 +119,6 @@ export const PHASES = [
         title: '오늘 들른 전시실',
         fields: [
           { id: 'visited_rooms', type: 'checkbox', label: '들른 곳을 모두 체크해요', required: true, options: ROOMS }
-        ]
-      }
-    ]
-  },
-
-  {
-    id: 'post',
-    label: '사후',
-    when: '다녀와서',
-    title: '관람 후: 돌아보기',
-    intro: '박물관에서 보고 느낀 것을 정리해요.',
-    sections: [
-      {
-        id: 'post-answer',
-        badge: '필수',
-        title: '내 질문의 답을 찾았나요?',
-        dynamicNote: (a) => (a.pre_question ? `나의 질문: ${a.pre_question}` : ''),
-        fields: [
-          { id: 'post_found', type: 'radio', label: '결과', required: true, options: ['찾았다', '일부 찾았다', '못 찾았다'] },
-          { id: 'post_foundDetail', type: 'textarea', label: '찾은 답, 또는 더 알아보고 싶은 점', required: true }
-        ]
-      },
-      {
-        id: 'post-best',
-        badge: '필수',
-        title: '가장 기억에 남는 유물',
-        fields: [
-          { id: 'post_best', type: 'text', label: '유물 이름', required: true },
-          { id: 'post_bestWhy', type: 'textarea', label: '기억에 남는 이유', required: true }
-        ]
-      },
-      {
-        id: 'post-eyes',
-        badge: '필수',
-        title: '역사의 눈, 미술의 눈',
-        intro: '오늘 본 유물 중에서 하나씩 골라요.',
-        fields: [
-          { id: 'post_history', type: 'textarea', label: '역사의 눈: 그 시대 사람들의 생활이나 생각을 알려 준 유물과 알게 된 점', required: true },
-          { id: 'post_art', type: 'textarea', label: '미술의 눈: 모양, 색, 무늬, 만드는 기술이 놀라웠던 유물과 그 이유', required: true }
-        ]
-      },
-      {
-        id: 'post-reflect',
-        badge: '선택',
-        title: '돌아보기',
-        fields: [
-          { id: 'post_rating', type: 'rating', label: '오늘 관람 만족도' },
-                  {
-            id: 'post_next',
-            type: 'checkbox',
-            label: '다음에 또 간다면 가 보고 싶은 곳',
-            options: [...ROOMS, '휴실이었던 전시실 (재개관 후)', '특별전']
-          },
-          { id: 'post_recommend', type: 'text', label: '친구에게 추천하는 한 줄' }
         ]
       }
     ]
