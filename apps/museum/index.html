@@ -34,8 +34,8 @@ body.hi-preset-paper{
 body{background:var(--hi-bg-base);color:var(--hi-text);font-family:'Pretendard',sans-serif;margin:0;
   min-height:100vh;-webkit-tap-highlight-color:transparent;word-break:keep-all}
 .wrap{max-width:640px;margin:0 auto;padding:22px 16px 120px}
-.mu-title{font-family:'Paperlogy',sans-serif;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:0 0 4px;line-height:1.3}
-.mu-sub{font-size:13px;color:var(--hi-text-muted);margin:0 0 20px}
+.mu-title{font-family:'Paperlogy',sans-serif;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:0 0 4px;line-height:1.3;text-align:center}
+.mu-sub{font-size:13px;color:var(--hi-text-muted);margin:0 0 20px;text-align:center}
 
 .gate{background:var(--hi-bg-card);border:1px solid var(--hi-border);border-radius:16px;padding:34px 20px;text-align:center}
 .gate-t{font-family:'Paperlogy',sans-serif;font-size:18px;font-weight:700;margin-bottom:8px}
@@ -70,12 +70,12 @@ textarea.inp{resize:vertical;min-height:92px;line-height:1.6}
 .b-photo{width:100%;background:var(--hi-bg-mid);border:1.5px dashed var(--hi-border-light);color:var(--hi-text);padding:18px;border-radius:10px}
 .link{font:inherit;font-size:13px;font-weight:500;background:none;border:0;color:var(--hi-accent);text-decoration:underline;cursor:pointer;padding:8px}
 
-.who{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--hi-text);color:#F6F3EC;border-radius:12px;padding:12px 16px}
+.who{display:flex;justify-content:center;align-items:center;gap:14px;text-align:center;background:var(--hi-text);color:#F6F3EC;border-radius:12px;padding:12px 16px}
 .who strong{display:block;font-size:16px;font-weight:600}
 .who span{display:block;font-size:13px;color:#C9D6D1}
 .who .who-when{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-weight:600}
 
-.phase-head{padding:4px 2px 0}
+.phase-head{padding:4px 2px 0;text-align:center}
 .phase-head h2{font-family:'Paperlogy',sans-serif;font-size:21px;font-weight:700;letter-spacing:-.015em;margin:0 0 4px}
 
 .mission.done{border-color:var(--hi-accent)}
@@ -106,8 +106,7 @@ textarea.inp{resize:vertical;min-height:92px;line-height:1.6}
 
 /* 한 장에 미션 하나: 위쪽 번호 줄, 아래쪽 이전과 다음 */
 .steps{margin:14px 0 0}
-.steps-count{font-size:13px;font-weight:600;color:var(--hi-text-muted);margin:0 0 8px}
-.steps-row{display:flex;flex-wrap:wrap;gap:6px}
+.steps-row{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
 .step{width:34px;height:34px;padding:0;border-radius:50%;font:inherit;font-size:13px;font-weight:600;cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;background:var(--hi-bg-card);border:1.5px solid var(--hi-border);color:var(--hi-text-muted)}
 .step.partial{border-color:var(--hi-accent);color:var(--hi-accent)}
@@ -310,8 +309,9 @@ function renderMain(){
 /* ── 한 장에 미션 하나. 마지막 장(secs.length)은 확인하고 제출하는 장 ── */
 function pageOf(phase){
   const n = visibleSections(phase).length;
-  const p = (state.page && state.page[phase.id]) || 0;
-  return Math.max(0, Math.min(n, p));   // 미션 수가 줄어도 넘치지 않게
+  const p = (state.page && state.page[phase.id]);
+  if (typeof p !== 'number') return n;                 // 처음 들어오면 미션 목록부터
+  return Math.max(0, Math.min(n, p));                  // 미션 수가 줄어도 넘치지 않게
 }
 function goPage(phase, p){
   state.page = { ...(state.page || {}), [phase.id]: p };
@@ -323,14 +323,13 @@ const missingRequired = s => visibleFields(s).some(f => f.required && !isFilled(
 function renderSteps(phase, secs, pg){
   const end = secs.length;
   return h('div', { class:'steps' },
-    h('p', { class:'steps-count', text: pg < end ? `${pg + 1} / ${end}` : '확인하고 제출' }),
     h('div', { class:'steps-row' },
       secs.map((s, i) => h('button', { type:'button',
         class:'step ' + sectionStatus(s) + (i === pg ? ' on' : '') + (hasError(s) ? ' bad' : ''),
         'aria-label': `${i + 1}번 ${s.title}`, 'aria-current': i === pg ? 'step' : null,
         onclick: () => goPage(phase, i), text: String(i + 1) })),
-      h('button', { type:'button', class:'step step-end' + (pg === end ? ' on' : ''), 'aria-label':'확인하고 제출',
-        onclick: () => goPage(phase, end) }, ic('check', 14))));
+      h('button', { type:'button', class:'step step-end' + (pg === end ? ' on' : ''), 'aria-label':'미션 목록',
+        onclick: () => goPage(phase, end) }, ic('list-ordered', 15))));
 }
 
 function renderPager(phase, secs, pg){
@@ -338,13 +337,13 @@ function renderPager(phase, secs, pg){
   if (pg === n) return renderSubmitBar(phase);
   return h('div', { class:'submitbar pager' },
     h('button', { type:'button', class:'b b-ghost', disabled: pg === 0, onclick: () => goPage(phase, pg - 1), text:'이전' }),
-    h('button', { type:'button', class:'b b-next', onclick: () => goPage(phase, pg + 1), text: pg === n - 1 ? '확인하고 제출' : '다음' }));
+    h('button', { type:'button', class:'b b-next', onclick: () => goPage(phase, pg + 1), text: pg === n - 1 ? '목록으로' : '다음' }));
 }
 
 function renderReview(phase, secs){
   return h('article', { class:'card review' },
-    h('h3', { text:'확인하고 제출' }),
-    h('p', { class:'muted', text:'필수 칸을 다 채웠는지 보고 제출해요. 줄을 누르면 그 미션으로 가요.' }),
+    h('h3', { text:'미션 목록' }),
+    h('p', { class:'muted', text:'하고 싶은 미션을 눌러 들어가요. 필수 칸을 다 채웠는지 보고 아래에서 제출해요.' }),
     h('ol', { class:'rv' }, secs.map((s, i) => {
       const miss = missingRequired(s), done = !miss && sectionStatus(s) === 'done';
       return h('li', null, h('button', { type:'button', class:'rv-row' + (miss ? ' miss' : done ? ' done' : ''), onclick: () => goPage(phase, i) },
