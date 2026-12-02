@@ -246,7 +246,8 @@ no가 나오면 사진을 **저장하지 않고** 경고와 함께 [다시 찍�
 - 어드민은 **명단(RTDB `/students`) 기준으로 안 낸 학생까지** 보여 준다 — 낸 학생 카드 아래에 흐린 "미제출" 카드가 학번순으로 붙는다. 제출 여부를 보는 화면이라 빈자리가 보여야 한다.
 - 낸 학생 카드에는 제출, 사진 n장, 제출 시각이 뜨고, `photoChecks`에 표시가 있으면 **"확인 필요 n"** 배지와 위쪽 통계 칩이 나온다. 펼치면 그 사진 아래에 왜 표시됐는지("학생이 경고를 보고도 올린 사진입니다" / "사진 검사를 하지 못했습니다")가 붙는다.
 - **LMS 미션 카드로 등록했다** — `cards` 컬렉션, 문서 id `6nCpluZCsyQbi78vbOl2`, `category:'mission_check'`, `url:'apps/museum/index.html'`, `adminUrl:'apps/museum/admin.html'`, `order:11`. `adminUrl`이 있으면 LMS 어드민 사이드바의 "미션 체크" 서브메뉴에 저절로 뜬다(`renderMissionSidebarSubnav`) — 그래서 어드민 메뉴를 따로 만들지 않았다.
-- **카드는 `locked:true`(비공개)로 만들어 뒀다.** 학생 화면에 띄우려면 LMS 어드민의 공개 토글을 켠다. `lessonNum`은 비워 뒀다 — 전환기 교육 활동이라 연결할 개념체크 강의가 없다. 성적 체크의 미션 자동 감지를 쓰려면 강의 번호를 넣어야 한다(`MISSION_SOURCES`의 `museum` 줄은 이미 있다).
+- **카드는 2026-12-02에 공개했다(`locked:false`).** 학생 허브의 미션 체크에 바로 뜬다. `lessonNum`은 비워 뒀다 — `class_lessons`를 훑어봐도 전환기 교육 활동에 해당하는 강의가 없다(강의는 24~36 조선사뿐). 비워 두면 `_isAheadOfMyClass`가 판단을 보류해 **모든 반에 바로 보인다**. 성적 체크의 미션 자동 감지를 쓰려면 강의 번호를 넣어야 한다(`MISSION_SOURCES`의 `museum` 줄은 이미 있다).
+- 미션 카드는 `withStudentParams`를 거치지 않고 **같은 창에서 `href`로 이동**한다(`makeIconItem`). 그래서 URL에 학번이 붙지 않고, 대신 같은 탭의 sessionStorage `lms_sid`가 그대로 살아 있어 활동지가 학생을 알아본다 — 다른 미션 앱과 같은 방식이다.
 
 ## 뇌구조도 머리 그림과 글자 자리 (j_brain, 2026-09-21)
 
