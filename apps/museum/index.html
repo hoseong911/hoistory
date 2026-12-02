@@ -70,13 +70,11 @@ textarea.inp{resize:vertical;min-height:92px;line-height:1.6}
 .b-photo{width:100%;background:var(--hi-bg-mid);border:1.5px dashed var(--hi-border-light);color:var(--hi-text);padding:18px;border-radius:10px}
 .link{font:inherit;font-size:13px;font-weight:500;background:none;border:0;color:var(--hi-accent);text-decoration:underline;cursor:pointer;padding:8px}
 
-.who{display:flex;justify-content:center;align-items:center;gap:14px;text-align:center;background:var(--hi-text);color:#F6F3EC;border-radius:12px;padding:12px 16px}
-.who strong{display:block;font-size:16px;font-weight:600}
-.who span{display:block;font-size:13px;color:#C9D6D1}
-.who .who-when{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-weight:600}
-
-.phase-head{padding:4px 2px 0;text-align:center}
-.phase-head h2{font-family:'Paperlogy',sans-serif;font-size:21px;font-weight:700;letter-spacing:-.015em;margin:0 0 4px}
+.who{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;background:var(--hi-text);color:#F6F3EC;border-radius:12px;padding:11px 14px;font-size:14px;line-height:1.4}
+.who-name{font-weight:600}
+.who-sep{width:1px;height:13px;background:rgba(246,243,236,.4)}
+.who-task{color:#C9D6D1}
+.who-when{display:inline-flex;align-items:center;gap:3px;font-weight:600;color:var(--mu-celadon);white-space:nowrap}
 
 .mission.done{border-color:var(--hi-accent)}
 .mhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -124,10 +122,9 @@ textarea.inp{resize:vertical;min-height:92px;line-height:1.6}
   background:var(--hi-bg-elevated);border:1.5px solid var(--hi-border);border-radius:12px;padding:12px 14px}
 .rv-num{flex:none;width:26px;height:26px;border-radius:50%;background:var(--hi-bg-mid);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .rv-title{flex:1;font-weight:500;font-size:15px;line-height:1.4}
-.rv-state{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:600;color:var(--hi-text-muted);white-space:nowrap}
-.rv-row.done .rv-state{color:var(--hi-accent)}
-.rv-row.miss{border-color:var(--mu-red)}
-.rv-row.miss .rv-state{color:var(--mu-red)}
+.rv-badges{flex:none;display:flex;align-items:center;gap:5px}
+.b-done{background:var(--hi-accent);color:#FBFAF6}
+.b-todo{background:transparent;box-shadow:inset 0 0 0 1px var(--hi-border);color:var(--hi-text-muted)}
 </style>
 <script src="/hoistory/pwa.js"></script>
 </head>
@@ -296,11 +293,10 @@ function renderMain(){
   const secs = visibleSections(phase), pg = pageOf(phase);
   return h('div', null,
     h('div', { class:'who' },
-      h('div', null,
-        h('strong', { text: `${student.studentId} ${student.name}` }),
-        h('span', { text: '내 활동지' })),
-      h('span', { class:'who-when' }, state.submitted[phase.id] ? [ic('check', 12), ' 제출함'] : phase.when)),
-    h('div', { class:'phase-head' }, h('h2', { text: phase.title }), h('p', { class:'muted', text: phase.intro })),
+      h('span', { class:'who-name', text: `${student.studentId} ${student.name}` }),
+      h('span', { class:'who-sep' }),
+      h('span', { class:'who-task', text: phase.title }),
+      state.submitted[phase.id] && h('span', { class:'who-when' }, ic('check', 12), '제출함')),
     renderSteps(phase, secs, pg),
     pg === secs.length ? renderReview(phase, secs) : renderSection(secs[pg]),
     renderPager(phase, secs, pg));
@@ -318,38 +314,39 @@ function goPage(phase, p){
   saveDraft(); render(); window.scrollTo(0, 0);
 }
 const hasError = s => visibleFields(s).some(f => errors.has(f.id));
-const missingRequired = s => visibleFields(s).some(f => f.required && !isFilled(f));
 
 function renderSteps(phase, secs, pg){
   const end = secs.length;
   return h('div', { class:'steps' },
     h('div', { class:'steps-row' },
+      h('button', { type:'button', class:'step step-end' + (pg === end ? ' on' : ''), 'aria-label':'미션 목록',
+        onclick: () => goPage(phase, end) }, ic('list-ordered', 15)),
       secs.map((s, i) => h('button', { type:'button',
         class:'step ' + sectionStatus(s) + (i === pg ? ' on' : '') + (hasError(s) ? ' bad' : ''),
         'aria-label': `${i + 1}번 ${s.title}`, 'aria-current': i === pg ? 'step' : null,
-        onclick: () => goPage(phase, i), text: String(i + 1) })),
-      h('button', { type:'button', class:'step step-end' + (pg === end ? ' on' : ''), 'aria-label':'미션 목록',
-        onclick: () => goPage(phase, end) }, ic('list-ordered', 15))));
+        onclick: () => goPage(phase, i), text: String(i + 1) }))));
 }
 
 function renderPager(phase, secs, pg){
   const n = secs.length;
   if (pg === n) return renderSubmitBar(phase);
   return h('div', { class:'submitbar pager' },
-    h('button', { type:'button', class:'b b-ghost', disabled: pg === 0, onclick: () => goPage(phase, pg - 1), text:'이전' }),
+    h('button', { type:'button', class:'b b-ghost', onclick: () => goPage(phase, pg === 0 ? n : pg - 1), text: pg === 0 ? '목록' : '이전' }),
     h('button', { type:'button', class:'b b-next', onclick: () => goPage(phase, pg + 1), text: pg === n - 1 ? '목록으로' : '다음' }));
 }
 
 function renderReview(phase, secs){
   return h('article', { class:'card review' },
     h('h3', { text:'미션 목록' }),
-    h('p', { class:'muted', text:'하고 싶은 미션을 눌러 들어가요. 필수 칸을 다 채웠는지 보고 아래에서 제출해요.' }),
+    h('p', { class:'muted', text:'하고 싶은 미션을 눌러 들어가요. ' + phase.intro }),
     h('ol', { class:'rv' }, secs.map((s, i) => {
-      const miss = missingRequired(s), done = !miss && sectionStatus(s) === 'done';
-      return h('li', null, h('button', { type:'button', class:'rv-row' + (miss ? ' miss' : done ? ' done' : ''), onclick: () => goPage(phase, i) },
+      const done = sectionStatus(s) === 'done';
+      return h('li', null, h('button', { type:'button', class:'rv-row' + (done ? ' done' : ''), onclick: () => goPage(phase, i) },
         h('span', { class:'rv-num', text: String(i + 1) }),
         h('span', { class:'rv-title', text: s.title }),
-        h('span', { class:'rv-state' }, miss ? '필수 칸이 비었어요' : done ? [ic('check', 12), '완료'] : '안 함')));
+        h('span', { class:'rv-badges' },
+          h('span', { class:'badge ' + ({ 필수:'b-must', 선택:'b-opt' }[s.badge] || ''), text: s.badge }),
+          h('span', { class:'badge ' + (done ? 'b-done' : 'b-todo'), text: done ? '했어요' : '아직' }))));
     })));
 }
 
