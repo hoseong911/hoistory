@@ -55,6 +55,15 @@ body{
 .ssb{padding:7px 18px;border-radius:8px;font-family:inherit;font-size:13px;font-weight:700;border:1.5px solid transparent;cursor:pointer}
 .ssb-pass{background:var(--bp-pass-l);color:#15803d;border-color:rgba(22,163,74,.2)}.ssb-pass.active,.ssb-pass:hover{background:var(--bp-pass);color:#fff}
 .ssb-fail{background:var(--bp-fail-l);color:var(--bp-fail);border-color:rgba(220,38,38,.2)}.ssb-fail.active,.ssb-fail:hover{background:var(--bp-fail);color:#fff}
+.one-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:14px}
+.one-arrow{width:46px;height:46px;flex:none;border-radius:50%;border:1.5px solid var(--hi-border);background:var(--hi-bg-card);color:var(--hi-text);font-family:inherit;font-size:20px;line-height:1;cursor:pointer}
+.one-arrow:hover:not(:disabled){border-color:var(--bp-primary);color:var(--bp-primary)}
+.one-arrow:disabled{opacity:.3;cursor:default}
+.one-who-box{min-width:230px;text-align:center}
+.one-who{font-size:17px;font-weight:800;color:var(--hi-text)}
+.one-meta{margin-top:5px;display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap}
+.one-pos{font-size:12px;font-weight:700;color:var(--hi-text-muted);font-variant-numeric:tabular-nums}
+.one-body{background:var(--hi-bg-card);border:1px solid var(--hi-border);border-radius:12px;padding:14px 16px}
 .no-data{text-align:center;padding:40px 20px;color:var(--hi-text-muted);font-size:14px}
 </style>
 <script src="/hoistory/pwa.js"></script>
@@ -82,6 +91,7 @@ body{
     <div class="adm-logo">국립중앙박물관 관람 활동지<span class="adm-badge">관리자 모드</span></div>
     <div class="adm-tabs">
       <button class="adm-tab active" data-tab="answer">ANSWER</button>
+      <button class="adm-tab" data-tab="one">한 명씩</button>
     </div>
     <button class="adm-logout" id="logout-btn">로그아웃</button>
     <button class="adm-back" id="back-btn">목록으로</button>
@@ -106,6 +116,21 @@ body{
         </div>
       </div>
       <div class="std-list" id="result-list"></div>
+    </div>
+
+    <div class="tab-panel" id="tab-one">
+      <div class="ans-head">
+        <div class="class-filter" id="class-filter-one"></div>
+      </div>
+      <div class="one-nav">
+        <button class="one-arrow" id="one-prev" title="이전 학생 (왼쪽 화살표 키)">←</button>
+        <div class="one-who-box">
+          <div class="one-who" id="one-who">—</div>
+          <div class="one-meta" id="one-meta"></div>
+        </div>
+        <button class="one-arrow" id="one-next" title="다음 학생 (오른쪽 화살표 키)">→</button>
+      </div>
+      <div class="one-body" id="one-body"></div>
     </div>
   </div>
   </div>
@@ -162,6 +187,23 @@ $('gate-login-btn').addEventListener('click', async () => {
   catch(e){ errEl.textContent = '이메일 또는 비밀번호를 확인해 주세요.'; errEl.classList.add('show'); }
 });
 $('gate-pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('gate-login-btn').click(); });
+document.querySelectorAll('.adm-tab').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.adm-tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  $('tab-' + btn.dataset.tab).classList.add('active');
+  if (btn.dataset.tab === 'one') renderOne();
+}));
+const oneTabOn = () => $('tab-one').classList.contains('active');
+
+$('one-prev').addEventListener('click', () => { oneIdx--; renderOne(); });
+$('one-next').addEventListener('click', () => { oneIdx++; renderOne(); });
+window.addEventListener('keydown', e => {
+  if (!oneTabOn() || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowLeft'){ oneIdx--; renderOne(); }
+  if (e.key === 'ArrowRight'){ oneIdx++; renderOne(); }
+});
+
 $('logout-btn').addEventListener('click', () => signOut(auth));
 $('back-btn').addEventListener('click', () => { if (window.parent.closeAppAdmin) window.parent.closeAppAdmin(); });
 $('sort-newest').addEventListener('click', () => { answerSort = 'newest'; markSort(); renderResults(); });
@@ -187,7 +229,7 @@ function startListener(){
   worksUnsub = onSnapshot(collection(db, WORKS), snap => {
     works = [];
     snap.forEach(d => { const v = d.data(); if (v.submittedAt) works.push({ id: d.id, ...v }); });
-    renderClassFilter(); renderResults();
+    renderClassFilter(); renderResults(); renderOne();
   });
 }
 
@@ -199,10 +241,15 @@ function classList(){
 }
 function renderClassFilter(){
   const list = ['전체', ...classList().map(c => c + '반')];
-  $('class-filter').innerHTML = list.map(c => `<button class="cf-btn${c === currentFilter ? ' active' : ''}" data-c="${c}">${c}</button>`).join('');
-  $('class-filter').querySelectorAll('.cf-btn').forEach(b => b.addEventListener('click', () => {
-    currentFilter = b.dataset.c; renderClassFilter(); renderResults();
-  }));
+  const html = list.map(c => `<button class="cf-btn${c === currentFilter ? ' active' : ''}" data-c="${c}">${c}</button>`).join('');
+  ['class-filter', 'class-filter-one'].forEach(id => {
+    const box = $(id); if (!box) return;
+    box.innerHTML = html;
+    box.querySelectorAll('.cf-btn').forEach(b => b.addEventListener('click', () => {
+      currentFilter = b.dataset.c; oneIdx = 0;      // 반을 바꾸면 한 명씩 보기도 처음으로
+      renderClassFilter(); renderResults(); renderOne();
+    }));
+  });
 }
 function inFilter(w){
   if (currentFilter === '전체') return true;
@@ -284,13 +331,62 @@ function answerText(f, v){
   return String(v);
 }
 
+/* 한 명씩 보기: 반 필터 안에서 학번순으로 넘긴다. 안 낸 학생도 자리에 둔다. */
+let oneIdx = 0;
+function oneList(){
+  const subs = works.filter(inFilter);
+  const sent = new Set(subs.map(w => w.studentId));
+  const rows = subs.map(w => ({ studentId: w.studentId, name: w.name, w }));
+  roster.filter(st => (currentFilter === '전체' || (st.classNum + '반') === currentFilter) && !sent.has(st.studentId))
+    .forEach(st => rows.push({ studentId: st.studentId, name: st.name, w: null }));
+  return rows.sort((a, b) => String(a.studentId).localeCompare(String(b.studentId)));
+}
+function renderOne(){
+  if (!$('tab-one')) return;
+  const list = oneList();
+  if (!list.length){
+    $('one-who').textContent = '—'; $('one-meta').innerHTML = '';
+    $('one-body').innerHTML = '<div class="no-data">명단과 제출이 모두 비어 있습니다</div>';
+    $('one-prev').disabled = $('one-next').disabled = true;
+    return;
+  }
+  oneIdx = Math.max(0, Math.min(list.length - 1, oneIdx));
+  const it = list[oneIdx], w = it.w;
+  $('one-prev').disabled = oneIdx === 0;
+  $('one-next').disabled = oneIdx === list.length - 1;
+  $('one-who').textContent = it.studentId + '  ' + it.name;
+
+  const badge = !w ? '<span class="ph">미제출</span>'
+    : (w.status === 'pass' ? '<span class="status-badge sb-pass">통과</span>'
+     : w.status === 'fail' ? '<span class="status-badge sb-fail">미흡</span>'
+     : '<span class="status-badge sb-pending">미채점</span>');
+  const nc = w ? checkCount(w) : 0, np = w ? photoCount(w) : 0;
+  $('one-meta').innerHTML = `<span class="one-pos">${oneIdx + 1} / ${list.length}</span>`
+    + (w ? `<span class="ph on">제출 ${timeText(lastOf(w))}</span>` : '')
+    + (np ? `<span class="ph">사진 ${np}장</span>` : '')
+    + (nc ? `<span class="chk-badge">확인 필요 ${nc}</span>` : '')
+    + badge;
+
+  const body = $('one-body');
+  if (!w){ body.innerHTML = '<div class="no-data">아직 내지 않았습니다</div>'; return; }
+  body.innerHTML = bodyHtml(w);
+  wireBody(body, w);
+}
+
 /* 펼칠 때만 그린다. 사진은 따로 둔 문서라 이때 받아 온다. */
 function drawCard(card){
   const sid = card.dataset.sid;
   const w = works.find(x => x.studentId === sid);
   if (!w) return;
-  const a = w.answers || {}, photos = w.photos || {};
   const body = card.querySelector('.card-body-open');
+  body.innerHTML = bodyHtml(w);
+  wireBody(body, w);
+}
+
+/* 답과 사진, 채점 단추 — 목록 카드와 한 명씩 보기가 같이 쓴다 */
+function bodyHtml(w){
+  const sid = w.studentId;
+  const a = w.answers || {}, photos = w.photos || {};
   let html = '';
   PHASES.forEach(p => {
     const rows = [];
@@ -317,8 +413,11 @@ function drawCard(card){
     <button class="ssb ssb-pass${w.status === 'pass' ? ' active' : ''}" data-mark="pass">통과</button>
     <button class="ssb ssb-fail${w.status === 'fail' ? ' active' : ''}" data-mark="fail">미흡</button>
   </div>`;
-  body.innerHTML = html;
+  return html;
+}
 
+function wireBody(body, w){
+  const sid = w.studentId;
   body.querySelectorAll('img[data-photo]').forEach(async img => {
     try{ const snap = await getDoc(doc(db, PHOTOS, img.dataset.photo)); if (snap.exists()) img.src = snap.data().image; }catch(e){}
   });
