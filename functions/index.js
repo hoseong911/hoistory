@@ -231,7 +231,9 @@ async function museumRoster() {
 }
 
 function drawConfig(d) {
-  const prob = Number(d && d.prob), max = Number(d && d.maxWinners);
+  // 설정 문서가 없거나 칸이 비면 기본값. (Number(null)은 0이라 숫자인지 먼저 본다)
+  const prob = d && typeof d.prob === "number" ? d.prob : NaN;
+  const max = d && typeof d.maxWinners === "number" ? d.maxWinners : NaN;
   return {
     prob: Number.isFinite(prob) ? Math.min(1, Math.max(0, prob)) : DRAW_DEFAULT.prob,
     maxWinners: Number.isFinite(max) ? Math.max(0, Math.floor(max)) : DRAW_DEFAULT.maxWinners,
