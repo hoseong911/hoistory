@@ -199,3 +199,111 @@ function toMs(ts) {
   if (typeof ts._seconds === "number") return ts._seconds * 1000;
   return 0;
 }
+
+/* ════════════════════════════════════════════════════════════════
+   국립중앙박물관 관람 활동지 — 볼펜 뽑기 (apps/museum, 2026-12-03)
+
+   왜 서버에서 뽑는가:
+   학생은 Firebase Auth 없이 LMS 학번만으로 들어온다. 학생 화면에서 뽑으면
+   개발자 도구로 결과를 바꾸거나 당첨될 때까지 다시 뽑을 수 있다. 그래서
+   뽑기, 한 사람 한 번, 당첨 인원 마감을 모두 이 함수가 트랜잭션으로 한다.
+   museum_draws, museum_draw_meta는 규칙에서 학생 읽기와 쓰기를 막아 둔다.
+
+   방식(선생님 결정): 누구나 같은 확률(prob)로 뽑고, 당첨이 maxWinners명
+   나오면 그 뒤로는 모두 꽝(선착순 마감). 확률과 인원은 어드민에서 바꾼다.
+   ════════════════════════════════════════════════════════════════ */
+const crypto = require("crypto");
+const DRAW_DEFAULT = { prob: 0.05, maxWinners: 5 };
+const DRAW_TEST_SIDS = new Set(["30600"]);   // 선생님 계정: 연습으로 뽑고 기록하지 않는다
+
+let drawRoster = null, drawRosterAt = 0;
+async function museumRoster() {
+  if (drawRoster && Date.now() - drawRosterAt < 10 * 60 * 1000) return drawRoster;
+  const snap = await admin.database().ref("students").get();
+  const m = new Map();
+  Object.values(snap.val() || {}).forEach((s) => {
+    if (!s) return;
+    const id = String(s.studentId || s.id || "").trim();
+    if (id) m.set(id, String(s.name || ""));
+  });
+  drawRoster = m; drawRosterAt = Date.now();
+  return m;
+}
+
+function drawConfig(d) {
+  const prob = Number(d && d.prob), max = Number(d && d.maxWinners);
+  return {
+    prob: Number.isFinite(prob) ? Math.min(1, Math.max(0, prob)) : DRAW_DEFAULT.prob,
+    maxWinners: Number.isFinite(max) ? Math.max(0, Math.floor(max)) : DRAW_DEFAULT.maxWinners,
+  };
+}
+const luck = (prob) => crypto.randomInt(1000000) < Math.round(prob * 1000000);
+
+exports.museumDraw = onRequest(
+  { region: "asia-northeast3", timeoutSeconds: 30 },
+  async (req, res) => {
+    const origin = req.get("Origin") || "";
+    if (ALLOWED_ORIGINS.has(origin)) res.set("Access-Control-Allow-Origin", origin);
+    res.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.set("Access-Control-Allow-Headers", "Content-Type");
+    res.set("Vary", "Origin");
+
+    if (req.method === "OPTIONS") { res.status(204).send(""); return; }
+    if (!ALLOWED_ORIGINS.has(origin)) { res.status(403).json({ ok: false, message: "허용되지 않은 접속입니다." }); return; }
+    if (req.method !== "POST") { res.status(405).json({ ok: false, message: "POST만 허용됩니다." }); return; }
+
+    const body = req.body || {};
+    const studentId = String(body.studentId || "").trim();
+    const peek = body.peek === true;   // 뽑지 않고 이미 뽑았는지만 본다
+    if (!/^\d{5}$/.test(studentId)) { res.status(400).json({ ok: false, message: "학번이 맞지 않아요." }); return; }
+
+    const db = admin.firestore();
+    const metaRef = db.collection("museum_draw_meta").doc("state");
+    const mineRef = db.collection("museum_draws").doc(studentId);
+
+    try {
+      if (DRAW_TEST_SIDS.has(studentId)) {
+        const meta = await metaRef.get();
+        const cfg = drawConfig(meta.exists ? meta.data() : null);
+        if (peek) { res.json({ ok: true, drawn: false, max: cfg.maxWinners, test: true }); return; }
+        res.json({ ok: true, drawn: true, win: luck(cfg.prob), test: true });
+        return;
+      }
+
+      const roster = await museumRoster();
+      if (!roster.has(studentId)) {
+        res.status(403).json({ ok: false, notInRoster: true, message: "명단에 없는 학번이라 뽑을 수 없어요." });
+        return;
+      }
+
+      if (peek) {
+        const [mine, meta] = await Promise.all([mineRef.get(), metaRef.get()]);
+        const cfg = drawConfig(meta.exists ? meta.data() : null);
+        res.json(mine.exists
+          ? { ok: true, drawn: true, win: !!mine.data().win }
+          : { ok: true, drawn: false, max: cfg.maxWinners });
+        return;
+      }
+
+      // 서버 트랜잭션은 문서를 잠그고 차례로 처리하므로 여럿이 한꺼번에 눌러도 당첨이 넘치지 않는다.
+      const out = await db.runTransaction(async (tx) => {
+        const [mine, meta] = await Promise.all([tx.get(mineRef), tx.get(metaRef)]);
+        if (mine.exists) return { win: !!mine.data().win, already: true };
+        const m = meta.exists ? meta.data() : {};
+        const cfg = drawConfig(m);
+        const winners = Number(m.winners || 0), drawn = Number(m.drawn || 0);
+        const win = winners < cfg.maxWinners && luck(cfg.prob);
+        tx.set(mineRef, {
+          studentId, name: roster.get(studentId) || "", win, order: drawn + 1,
+          at: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        tx.set(metaRef, { drawn: drawn + 1, winners: winners + (win ? 1 : 0) }, { merge: true });
+        return { win, already: false };
+      });
+      res.json({ ok: true, drawn: true, win: out.win, already: out.already });
+    } catch (err) {
+      console.error("museumDraw error", err);
+      res.status(500).json({ ok: false, message: "뽑기 서버에 문제가 생겼어요. 잠시 뒤에 다시 해 주세요." });
+    }
+  }
+);

@@ -65,6 +65,12 @@ body{
 .one-pos{font-size:12px;font-weight:700;color:var(--hi-text-muted);font-variant-numeric:tabular-nums}
 .one-body{background:var(--hi-bg-card);border:1px solid var(--hi-border);border-radius:12px;padding:14px 16px}
 .no-data{text-align:center;padding:40px 20px;color:var(--hi-text-muted);font-size:14px}
+.draw-set{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:center;background:var(--hi-bg-card);border:1px solid var(--hi-border);border-radius:12px;padding:14px 16px}
+.draw-set label{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--hi-text)}
+.draw-set input{width:86px;text-align:center}
+.draw-help{font-size:13px;color:var(--hi-text-muted);line-height:1.7;text-align:center;margin:10px 0 16px}
+.give-btn{flex-shrink:0;padding:6px 14px;border-radius:8px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;border:1.5px solid var(--hi-border);background:var(--hi-bg-card);color:var(--hi-text-muted)}
+.give-btn.on{background:var(--bp-pass);border-color:var(--bp-pass);color:#fff}
 </style>
 <script src="/hoistory/pwa.js"></script>
 </head>
@@ -92,6 +98,7 @@ body{
     <div class="adm-tabs">
       <button class="adm-tab active" data-tab="answer">ANSWER</button>
       <button class="adm-tab" data-tab="one">한 명씩</button>
+      <button class="adm-tab" data-tab="draw">뽑기</button>
     </div>
     <button class="adm-logout" id="logout-btn">로그아웃</button>
     <button class="adm-back" id="back-btn">목록으로</button>
@@ -132,13 +139,32 @@ body{
       </div>
       <div class="one-body" id="one-body"></div>
     </div>
+
+    <div class="tab-panel" id="tab-draw">
+      <div class="ans-head">
+        <div class="stats-row">
+          <div class="stat-chip">뽑은 학생 <b class="c-o" id="d-drawn">0</b> / <span id="d-roster">0</span></div>
+          <div class="stat-chip">당첨 <b class="c-g" id="d-win">0</b> / <span id="d-max">5</span></div>
+          <div class="stat-chip">볼펜 준 학생 <b class="c-g" id="d-given">0</b></div>
+        </div>
+      </div>
+      <div class="draw-set">
+        <label>당첨 확률 <input type="number" class="hi-input" id="d-prob" min="0" max="100" step="0.5"> %</label>
+        <label>당첨 인원 <input type="number" class="hi-input" id="d-maxin" min="0" max="160" step="1"> 명</label>
+        <button class="sort-btn active" id="d-save">저장</button>
+      </div>
+      <p class="draw-help">확률은 학생 한 명이 뽑을 때 당첨될 가능성입니다. 당첨 인원이 다 차면 그 뒤로는 모두 꽝이 나옵니다.<br>
+        5%면 160명이 다 뽑을 때 평균 8명꼴로 당첨될 확률이라, 다섯 자리는 대개 앞쪽 100명 안에서 찹니다.<br>
+        당첨자는 활동지를 제출해야 볼펜을 받습니다. 볼펜을 주고 나서 [볼펜 줌]을 눌러 두세요.</p>
+      <div class="std-list" id="draw-list"></div>
+    </div>
   </div>
   </div>
 </div>
 
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{getFirestore,doc,getDoc,updateDoc,deleteField,collection,onSnapshot}
+import{getFirestore,doc,getDoc,setDoc,updateDoc,deleteField,collection,onSnapshot,query,where}
   from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import{getDatabase,ref,get}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -170,6 +196,7 @@ async function initAdmin(){
   $('adminApp').classList.add('show');
   await loadRoster();
   startListener();
+  startDrawListener();
 }
 if (isEmbedded){ document.body.classList.add('embedded'); initAdmin(); }
 else{
@@ -179,6 +206,7 @@ else{
       $('loginScreen').style.display = '';
       $('adminApp').classList.remove('show');
       if (worksUnsub){ worksUnsub(); worksUnsub = null; }
+      drawUnsubs.forEach(u => u()); drawUnsubs = [];
     }
   });
 }
@@ -230,8 +258,82 @@ function startListener(){
   worksUnsub = onSnapshot(collection(db, WORKS), snap => {
     works = [];
     snap.forEach(d => { const v = d.data(); if (v.submittedAt && !SKIP_SIDS.has(String(v.studentId))) works.push({ id: d.id, ...v }); });
-    renderClassFilter(); renderResults(); renderOne();
+    renderClassFilter(); renderResults(); renderOne(); renderDrawTab();
   });
+}
+
+/* ── 볼펜 뽑기 (2026-12-03) ──
+   뽑기는 서버 함수 museumDraw가 한다. 여기서는 확률과 인원을 바꾸고 당첨자를 본다.
+   meta 문서의 drawn, winners는 함수가 세는 값이라 여기서는 건드리지 않는다(저장은 merge). */
+const DRAW_DEFAULT = { prob: 0.05, maxWinners: 5 };
+let drawMeta = null, winners = [], drawUnsubs = [];
+const metaRef = () => doc(db, 'museum_draw_meta', 'state');
+function drawCfg(){
+  const m = drawMeta || {};
+  return { prob: typeof m.prob === 'number' ? m.prob : DRAW_DEFAULT.prob,
+           maxWinners: typeof m.maxWinners === 'number' ? m.maxWinners : DRAW_DEFAULT.maxWinners };
+}
+let drawInputsFilled = false;
+function startDrawListener(){
+  drawUnsubs.forEach(u => u());
+  drawUnsubs = [
+    onSnapshot(metaRef(), s => {
+      drawMeta = s.exists() ? s.data() : null;
+      if (!drawInputsFilled){
+        const c = drawCfg();
+        $('d-prob').value = Math.round(c.prob * 1000) / 10;
+        $('d-maxin').value = c.maxWinners;
+        drawInputsFilled = true;
+      }
+      renderDrawTab();
+    }, () => {}),
+    onSnapshot(query(collection(db, 'museum_draws'), where('win', '==', true)), snap => {
+      winners = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderDrawTab();
+    }, () => {})
+  ];
+}
+$('d-save').addEventListener('click', async () => {
+  const pct = parseFloat($('d-prob').value), max = parseInt($('d-maxin').value, 10);
+  if (!(pct >= 0 && pct <= 100) || !(max >= 0)){ alert('확률은 0에서 100 사이, 인원은 0 이상으로 넣어 주세요.'); return; }
+  try{
+    await setDoc(metaRef(), { prob: pct / 100, maxWinners: max }, { merge: true });
+    $('d-save').textContent = '저장함';
+    setTimeout(() => { $('d-save').textContent = '저장'; }, 1500);
+  }catch(e){ alert('저장하지 못했습니다. 다시 로그인해 주세요.'); }
+});
+
+function renderDrawTab(){
+  if (!$('tab-draw')) return;
+  const c = drawCfg(), m = drawMeta || {};
+  $('d-drawn').textContent = m.drawn || 0;
+  $('d-roster').textContent = roster.length;
+  $('d-win').textContent = winners.length;
+  $('d-max').textContent = c.maxWinners;
+  $('d-given').textContent = winners.filter(w => w.given).length;
+
+  if (!winners.length){ $('draw-list').innerHTML = '<div class="no-data">아직 당첨자가 없습니다</div>'; return; }
+  const list = winners.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+  $('draw-list').innerHTML = list.map(w => {
+    const work = works.find(x => String(x.studentId) === String(w.studentId));
+    const sent = work && ((work.phases || {}).onsite || work.submittedAt);
+    return `<div class="std-card" data-sid="${esc(w.studentId)}">
+      <div class="std-card-head" style="cursor:default">
+        <div class="std-who"><span class="std-sid">${esc(w.studentId)}</span><span class="std-name">${esc(w.name)}</span></div>
+        <div class="std-mid">
+          <span class="ph">${w.order ? esc(w.order) + '번째로 뽑음' : ''}</span>
+          <span class="time-t">${timeText(msOf(w.at))}</span>
+          ${sent ? '<span class="ph on">활동지 제출</span>' : '<span class="ph">활동지 미제출</span>'}
+        </div>
+        <button class="give-btn${w.given ? ' on' : ''}" data-give="${esc(w.studentId)}">${w.given ? '볼펜 줌' : '볼펜 아직'}</button>
+      </div>
+    </div>`;
+  }).join('');
+  $('draw-list').querySelectorAll('[data-give]').forEach(b => b.addEventListener('click', async () => {
+    const w = winners.find(x => x.studentId === b.dataset.give);
+    if (!w) return;
+    try{ await updateDoc(doc(db, 'museum_draws', w.studentId), { given: !w.given }); }catch(e){ alert('저장하지 못했습니다.'); }
+  }));
 }
 
 function classList(){

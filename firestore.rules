@@ -475,6 +475,18 @@ service cloud.firestore {
       );
     }
 
+    // 볼펜 뽑기(2026-12-03). 뽑기는 museumDraw 함수만 한다(관리자 SDK라 규칙을 거치지 않는다).
+    // 학생은 읽지도 쓰지도 못한다: 당첨자 명단과 남은 개수를 숨기고, 결과를 고쳐 쓰지 못하게.
+    // 선생님은 당첨자 명단을 보고 볼펜 준 표시(given)만 바꾼다. 확률과 인원은 meta에서 바꾼다.
+    match /museum_draws/{studentId} {
+      allow read: if isAdmin();
+      allow update: if isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['given']);
+    }
+    match /museum_draw_meta/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // ── 2027 LMS (별도 레포 hoseong911/lms2027의 model.js, LMS2027.md) ──
     // 반은 1년 단위로 개설한다. 반 문서 id는 자동 id, 명단 문서 id는 "반id_학번".
     // 비밀번호와 동의 문서 id는 "학년도_학번"이다 — 한 학생이 여러 반(사회 반, 역사 반)에 들 수
